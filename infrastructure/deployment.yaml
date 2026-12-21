@@ -1,0 +1,114 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quant-engine
+  namespace: quant-lab
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: quant-engine
+
+  template:
+    metadata:
+      labels:
+        app: quant-engine
+
+    spec:
+      automountServiceAccountToken: false
+
+      containers:
+        - name: app
+          image: python:3.12-slim
+
+          command:
+            - /bin/sh
+            - -ec
+
+          args:
+            - >-
+              pip install --no-cache-dir
+              -r /app/requirements.txt
+              && cd /app
+              && exec python -m uvicorn app:app
+              --host 0.0.0.0 --port 8080
+
+          env:
+            - name: QUANT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: quant-operator
+                  key: token
+
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+
+          ports:
+            - containerPort: 8080
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 750m
+              memory: 384Mi
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+
+          volumeMounts:
+            - name: backend
+              mountPath: /app
+              readOnly: true
+
+            - name: frontend
+              mountPath: /ui
+              readOnly: true
+
+            - name: ledger
+              mountPath: /data
+
+      volumes:
+        - name: backend
+          configMap:
+            name: quant-backend
+
+        - name: frontend
+          configMap:
+            name: quant-frontend
+
+        - name: ledger
+          emptyDir: {}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-engine
+  namespace: quant-lab
+
+spec:
+  selector:
+    app: quant-engine
+
+  type: NodePort
+
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30882

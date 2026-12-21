@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-Agentic Quant | Paper Lab</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font: 15px system-ui;
+    background: #0d1721;
+    color: #e7eef5;
+    margin: 0;
+}
+
+main {
+    max-width: 1100px;
+    margin: auto;
+    padding: 24px;
+}
+
+header {
+    border-bottom: 1px solid #344653;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+}
+
+h1 {
+    font-size: 25px;
+    margin: 0 0 5px;
+}
+
+h2 {
+    font-size: 18px;
+    margin: 0 0 16px;
+}
+
+.muted {
+    color: #98abba;
+}
+
+section {
+    background: #182734;
+    border: 1px solid #344653;
+    padding: 18px;
+    border-radius: 12px;
+    margin: 14px 0;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(250px,1fr));
+    gap: 14px;
+}
+
+label {
+    display: block;
+    margin: 9px 0 4px;
+}
+
+input, select, button {
+    font: inherit;
+    padding: 9px;
+    border-radius: 6px;
+    border: 1px solid #526778;
+    background: #101c27;
+    color: white;
+    max-width: 100%;
+}
+
+button {
+    background: #16857c;
+    cursor: pointer;
+    margin: 6px 4px 0 0;
+}
+
+button.secondary {
+    background: #374c5d;
+}
+
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 12px ui-monospace;
+    color: #b9d2e2;
+    max-height: 390px;
+    overflow: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+td, th {
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid #344653;
+}
+
+#message {
+    color: #70d8c7;
+    white-space: pre-wrap;
+}
+
+small {
+    color: #a6b7c4;
+}
+
+.scroll {
+    overflow-x: auto;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+    <h1>Multi-Agentic Quant Trading Engine</h1>
+    <div class="muted">
+        PAPER LAB · deterministic replay · no broker connection
+    </div>
+</header>
+
+<section>
+    <h2>Operator session</h2>
+
+    <label for="token">Session token from bootstrap output</label>
+
+    <input id="token" type="password" autocomplete="off">
+
+    <button id="connect">Connect</button>
+
+    <p id="message" role="status"></p>
+</section>
+
+<div class="grid">
+
+<section>
+    <h2>Portfolio policy</h2>
+
+    <label>Portfolio</label>
+    <select id="portfolio">
+        <option>alpha</option>
+        <option>beta</option>
+    </select>
+
+    <label>Mode</label>
+    <select id="mode">
+        <option>observation</option>
+        <option>approval</option>
+        <option>autonomous</option>
+    </select>
+
+    <label>Maximum units per instrument</label>
+    <input id="cap" type="number" min="1" max="100" value="10">
+
+    <label>
+        <input id="paused" type="checkbox">
+        Pause new orders
+    </label>
+
+    <button id="save">Save policy</button>
+</section>
+
+<section>
+    <h2>Run fixture</h2>
+
+    <label>Instrument</label>
+    <select id="symbol">
+        <option>DEMO:EQ</option>
+        <option>DEMO:FX</option>
+    </select>
+
+    <label>Units</label>
+    <input id="qty" type="number" value="1" min="1">
+
+    <label>Scenario</label>
+    <select id="scenario">
+        <option>normal</option>
+        <option>stale</option>
+    </select>
+
+    <label>Model</label>
+    <select id="model">
+        <option>trend-v1</option>
+        <option>challenger-v1</option>
+    </select>
+
+    <button id="run">Generate paper proposal</button>
+
+    <small>
+        EQ bullish fixture; FX bearish fixture.
+        No actual market prices.
+    </small>
+</section>
+
+</div>
+
+<section>
+    <h2>Paper portfolio state</h2>
+
+    <div class="scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Portfolio</th>
+                    <th>Virtual cash USD</th>
+                    <th>Mode</th>
+                    <th>Cap</th>
+                </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </div>
+
+    <pre id="positions"></pre>
+</section>
+
+<section>
+    <h2>Proposals & approvals</h2>
+    <div id="intents"></div>
+</section>
+
+<section>
+    <h2>Decision trace & audit</h2>
+
+    <button class="secondary" id="refresh">
+        Refresh evidence
+    </button>
+
+    <pre id="audit"></pre>
+</section>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let state = null;
+let token = "";
+
+function msg(x) {
+    $("message").textContent = x;
+}
+
+async function api(path, method = "GET", body) {
+
+    const response = await fetch(path, {
+        method,
+        headers: {
+            "Authorization": "Bearer " + token,
+            "Content-Type": "application/json"
+        },
+        ...(body ? {body: JSON.stringify(body)} : {})
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw Error(JSON.stringify(data.detail || data));
+    }
+
+    return data;
+}
+
+function policy() {
+
+    const p = state?.portfolios.find(
+        p => p.id === $("portfolio").value
+    );
+
+    if (p) {
+        $("mode").value = p.mode;
+        $("cap").value = p.cap;
+        $("paused").checked = !!p.paused;
+    }
+}
+
+async function refresh() {
+
+    state = await api("/api/state");
+
+    $("rows").replaceChildren();
+
+    for (const p of state.portfolios) {
+
+        const row = document.createElement("tr");
+
+        for (const value of [p.id, p.cash, p.mode, p.cap]) {
+
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+        }
+
+        $("rows").appendChild(row);
+    }
+
+    $("positions").textContent =
+        JSON.stringify(state.positions, null, 2);
+
+    $("intents").replaceChildren();
+
+    for (const i of state.intents) {
+
+        const div = document.createElement("div");
+        div.style.padding = "8px 0";
+
+        const text = document.createElement("span");
+
+        text.textContent =
+            i.portfolio + " | " +
+            i.symbol + " | " +
+            i.qty + " | " +
+            i.status + " ";
+
+        div.appendChild(text);
+
+        if (i.status === "pending") {
+
+            for (const allow of [true, false]) {
+
+                const b = document.createElement("button");
+
+                b.textContent = allow
+                    ? "Approve paper order"
+                    : "Reject";
+
+                b.onclick = () => action(async () => {
+
+                    const r = await api(
+                        "/api/decide/" + encodeURIComponent(i.id),
+                        "POST",
+                        {allow}
+                    );
+
+                    msg(JSON.stringify(r));
+                    await refresh();
+                });
+
+                div.appendChild(b);
+            }
+        }
+
+        $("intents").appendChild(div);
+    }
+
+    $("audit").textContent = state.audit.map(
+        a => a.at + " | " +
+            a.stage + " | " +
+            a.trace + "\n" +
+            JSON.stringify(a.body)
+    ).join("\n\n");
+
+    policy();
+}
+
+async function action(fn) {
+
+    try {
+        await fn();
+    } catch (e) {
+        msg(e.message);
+    }
+}
+
+$("connect").onclick = () => action(async () => {
+
+    token = $("token").value;
+
+    await refresh();
+
+    $("token").value = "";
+
+    msg("Connected to paper lab");
+});
+
+$("portfolio").onchange = policy;
+
+$("refresh").onclick = () => action(refresh);
+
+$("save").onclick = () => action(async () => {
+
+    await api(
+        "/api/policy/" + $("portfolio").value,
+        "PUT",
+        {
+            mode: $("mode").value,
+            cap: $("cap").value,
+            paused: $("paused").checked
+        }
+    );
+
+    await refresh();
+
+    msg("Policy updated");
+});
+
+$("run").onclick = () => action(async () => {
+
+    const key = crypto.randomUUID
+        ? crypto.randomUUID()
+        : Date.now() + "-" + Math.random();
+
+    const response = await api(
+        "/api/propose",
+        "POST",
+        {
+            key,
+            portfolio: $("portfolio").value,
+            symbol: $("symbol").value,
+            qty: $("qty").value,
+            scenario: $("scenario").value,
+            model: $("model").value
+        }
+    );
+
+    msg(JSON.stringify(response));
+
+    await refresh();
+});
+</script>
+
+</body>
+</html>

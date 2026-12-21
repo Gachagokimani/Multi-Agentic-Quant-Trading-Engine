@@ -1,0 +1,105 @@
+import os
+import secrets
+
+from decimal import InvalidOperation
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Header, Depends
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from typing import Literal
+
+import engine
+
+app = FastAPI(
+    title="Multi-Agentic Quant Trading Engine - Paper Lab",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None
+)
+
+engine.init()
+
+
+def auth(authorization: str = Header(default="")):
+    token = os.environ.get("QUANT_TOKEN", "")
+
+    if not token or not secrets.compare_digest(
+        authorization, "Bearer " + token
+    ):
+        raise HTTPException(401, "Operator token required")
+
+
+class Policy(BaseModel):
+    mode: Literal["observation", "approval", "autonomous"]
+    cap: str
+    paused: bool
+
+
+class Proposal(BaseModel):
+    portfolio: str
+    symbol: str
+    qty: str
+    scenario: Literal["normal", "stale"] = "normal"
+    model: Literal["trend-v1", "challenger-v1"] = "trend-v1"
+    key: str
+
+
+class Decision(BaseModel):
+    allow: bool
+
+
+def safe(f, *args):
+    try:
+        return f(*args)
+    except (ValueError, InvalidOperation) as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "ok",
+        "mode": "paper-only"
+    }
+
+
+@app.get("/")
+def ui():
+    return FileResponse(
+        Path(os.environ.get("QUANT_UI", "/ui")) / "index.html"
+    )
+
+
+@app.get("/api/state", dependencies=[Depends(auth)])
+def state():
+    return engine.state()
+
+
+@app.put("/api/policy/{pid}", dependencies=[Depends(auth)])
+def configure(pid: str, p: Policy):
+    return safe(
+        engine.configure,
+        pid, p.mode, p.cap, p.paused
+    )
+
+
+@app.post("/api/propose", dependencies=[Depends(auth)])
+def propose(p: Proposal):
+
+    if not 1 <= len(p.key) <= 128:
+        raise HTTPException(400, "Invalid idempotency key")
+
+    return safe(
+        engine.propose,
+        p.portfolio,
+        p.symbol,
+        p.qty,
+        p.scenario,
+        p.model,
+        p.key
+    )
+
+
+@app.post("/api/decide/{key}", dependencies=[Depends(auth)])
+def decide(key: str, p: Decision):
+    return safe(engine.decide, key, p.allow)
