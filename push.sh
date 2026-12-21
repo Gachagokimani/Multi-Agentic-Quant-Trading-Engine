@@ -16,6 +16,8 @@ git config --local user.email gachagokimani@gmail.com
 
 python3 -m unittest discover -s tests -v
 
+# QUANT_OPERATOR_FILES_V1
+git add -- token.sh restart.sh docs/operator-access.md
 git add -- \
   backend \
   frontend \

@@ -221,7 +221,7 @@ import urllib.request,json,os
 base="http://127.0.0.1:8080"
 
 headers={
-    "Authorization":"Bearer "+os.environ["QUANT_TOKEN"],
+    "Authorization":"Bearer "+open("/tmp/quant-operator/token").read().strip(),
     "Content-Type":"application/json"
 }
 
@@ -300,7 +300,6 @@ echo
 echo "Traffic port: 30882"
 echo "Storage mode: $STORAGE"
 echo
-echo "OPERATOR TOKEN - KEEP PRIVATE"
 
 kubectl -n "$NS" get secret quant-operator \
   -o jsonpath='{.data.token}' | base64 -d
@@ -308,3 +307,8 @@ kubectl -n "$NS" get secret quant-operator \
 echo
 echo
 echo "Runtime backup directory: $DIR"
+
+# QUANT_TOKEN_BOOTSTRAP_V1
+echo
+echo "===== RETRIEVING VERIFIED OPERATOR TOKEN ====="
+"$(cd "$(dirname "$0")" && pwd)/token.sh"

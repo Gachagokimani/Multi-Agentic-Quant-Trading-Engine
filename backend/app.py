@@ -1,3 +1,40 @@
+
+
+# QUANT_RUNTIME_TOKEN_V1
+import os as _quant_os
+import secrets as _quant_secrets
+import tempfile as _quant_tempfile
+
+def _quant_initialize_operator_token():
+    if not _quant_os.environ.get("KUBERNETES_SERVICE_HOST"):
+        return
+
+    token = _quant_secrets.token_urlsafe(32)
+    directory = "/tmp/quant-operator"
+
+    _quant_os.makedirs(directory, mode=0o700, exist_ok=True)
+    _quant_os.chmod(directory, 0o700)
+
+    fd, temporary = _quant_tempfile.mkstemp(dir=directory)
+
+    try:
+        with _quant_os.fdopen(fd, "w") as stream:
+            stream.write(token)
+            stream.flush()
+            _quant_os.fsync(stream.fileno())
+
+        _quant_os.chmod(temporary, 0o600)
+        _quant_os.replace(temporary, directory + "/token")
+        _quant_os.environ["QUANT_TOKEN"] = token
+
+    finally:
+        if _quant_os.path.exists(temporary):
+            _quant_os.unlink(temporary)
+
+_quant_initialize_operator_token()
+# END_QUANT_RUNTIME_TOKEN_V1
+
+
 import os
 import secrets
 

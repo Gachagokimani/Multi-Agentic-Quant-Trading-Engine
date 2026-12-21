@@ -9,3 +9,10 @@ node_modules/
 .venv/
 *.pem
 *.key
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.token
+operator-token*
+quant-backups/
