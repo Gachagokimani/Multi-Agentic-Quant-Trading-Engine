@@ -3,429 +3,705 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Multi-Agentic Quant | Paper Lab</title>
+<title>Agentic Quant | Command Centre</title>
 
 <style>
-* {
-    box-sizing: border-box;
+:root{
+color-scheme:dark;
+--bg:#080f18;
+--panel:#111c29;
+--line:#26384b;
+--green:#37d6ae;
+--muted:#95a9bd;
+--amber:#eab765
 }
-
-body {
-    font: 15px system-ui;
-    background: #0d1721;
-    color: #e7eef5;
-    margin: 0;
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#e8eef6;font:14px system-ui}
+button,input,select,textarea{font:inherit;background:#18283a;color:#e8eef6;border:1px solid var(--line);padding:10px;border-radius:8px;max-width:100%}
+button{cursor:pointer}
+button:hover{border-color:var(--green)}
+.primary{background:#08776b}
+.danger{background:#773443}
+header{display:flex;justify-content:space-between;align-items:center;padding:17px 22px;background:#0e1723;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;gap:10px}
+header strong{font-size:18px;letter-spacing:1px}
+header small{display:block;margin-top:4px}
+.shell{display:grid;grid-template-columns:210px minmax(0,1fr) 340px;min-height:calc(100vh - 70px)}
+nav{padding:15px 10px;border-right:1px solid var(--line)}
+nav button{display:block;width:100%;text-align:left;border:0;background:transparent;margin-bottom:6px}
+nav button.active{background:#163c40;color:var(--green)}
+main{padding:20px;min-width:0}
+aside{padding:15px;min-width:0;border-left:1px solid var(--line);background:#0d1621}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;margin-bottom:14px}
+h1{font-size:24px;margin:0 0 14px}
+h2{font-size:16px;margin:0 0 13px}
+small,.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px}
+.metric{font-size:26px;font-weight:650;margin:8px 0;overflow-wrap:anywhere}
+.badge{display:inline-block;border-radius:6px;background:#173c35;color:var(--green);font-size:11px;padding:5px 8px}
+.warn{background:#47371c;color:var(--amber)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
+.layer{padding:12px;text-align:left;background:#142335}
+.layer b{display:block;color:var(--green);margin-bottom:8px}
+.layer small{display:block;margin-top:8px}
+.bar{height:10px;background:#25354b;border-radius:7px;overflow:hidden;margin:7px 0 14px}
+.bar i{display:block;height:100%;background:var(--green);border-radius:7px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{text-align:left;padding:10px;vertical-align:top;border-bottom:1px solid var(--line)}
+th{color:var(--muted)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#b2cde5;max-height:360px;overflow:auto}
+#chatlog{max-height:55vh;min-height:130px;overflow:auto}
+.message{padding:12px;border-radius:10px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.bot{background:#152838}
+.user{background:#25374b}
+.message small{display:block;margin-top:8px}
+textarea{width:100%;resize:vertical}
+#status{color:var(--amber)}
+#login{max-width:440px;margin:65px auto}
+.hide{display:none!important}
+label{display:block;color:var(--muted);margin:10px 0}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.formgrid input:not([type=checkbox]),.formgrid select{display:block;width:100%;margin-top:6px}
+.chart{width:100%;height:140px}
+@media(max-width:1100px){
+.shell{grid-template-columns:175px minmax(0,1fr)}
+aside{grid-column:2;border:0}
 }
-
-main {
-    max-width: 1100px;
-    margin: auto;
-    padding: 24px;
-}
-
-header {
-    border-bottom: 1px solid #344653;
-    padding-bottom: 16px;
-    margin-bottom: 20px;
-}
-
-h1 {
-    font-size: 25px;
-    margin: 0 0 5px;
-}
-
-h2 {
-    font-size: 18px;
-    margin: 0 0 16px;
-}
-
-.muted {
-    color: #98abba;
-}
-
-section {
-    background: #182734;
-    border: 1px solid #344653;
-    padding: 18px;
-    border-radius: 12px;
-    margin: 14px 0;
-}
-
-.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit,minmax(250px,1fr));
-    gap: 14px;
-}
-
-label {
-    display: block;
-    margin: 9px 0 4px;
-}
-
-input, select, button {
-    font: inherit;
-    padding: 9px;
-    border-radius: 6px;
-    border: 1px solid #526778;
-    background: #101c27;
-    color: white;
-    max-width: 100%;
-}
-
-button {
-    background: #16857c;
-    cursor: pointer;
-    margin: 6px 4px 0 0;
-}
-
-button.secondary {
-    background: #374c5d;
-}
-
-pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font: 12px ui-monospace;
-    color: #b9d2e2;
-    max-height: 390px;
-    overflow: auto;
-}
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-td, th {
-    text-align: left;
-    padding: 8px;
-    border-bottom: 1px solid #344653;
-}
-
-#message {
-    color: #70d8c7;
-    white-space: pre-wrap;
-}
-
-small {
-    color: #a6b7c4;
-}
-
-.scroll {
-    overflow-x: auto;
+@media(max-width:650px){
+.shell{display:block}
+header{padding:12px}
+nav{display:flex;overflow:auto;padding:8px}
+nav button{white-space:nowrap;width:auto}
+main,aside{padding:10px}
+.grid{grid-template-columns:1fr}
 }
 </style>
 </head>
 
 <body>
-<main>
 
 <header>
-    <h1>Multi-Agentic Quant Trading Engine</h1>
-    <div class="muted">
-        PAPER LAB · deterministic replay · no broker connection
-    </div>
+<div>
+<strong>AGENTIC QUANT</strong>
+<small>Multi-agent research & paper execution</small>
+</div>
+<span class="badge" id="connection">PAPER · LOCKED</span>
+<button id="logout" class="hide">Disconnect</button>
 </header>
 
-<section>
-    <h2>Operator session</h2>
+<div id="login" class="panel">
+<h1>Operator access</h1>
+<p class="muted">Enter the operator token from bootstrap.sh.</p>
+<input id="token" type="password" autocomplete="off"
+placeholder="Operator token">
+<button id="connect" class="primary">Connect</button>
+<p id="loginerror"></p>
+</div>
 
-    <label for="token">Session token from bootstrap output</label>
+<div id="workspace" class="shell hide">
 
-    <input id="token" type="password" autocomplete="off">
+<nav id="nav"></nav>
 
-    <button id="connect">Connect</button>
+<main>
+<div class="row" style="margin-bottom:16px">
+<span id="status"></span>
+<span class="muted" id="asof"></span>
+<button id="refresh">Refresh</button>
+</div>
+<div id="view"></div>
+</main>
 
-    <p id="message" role="status"></p>
-</section>
+<aside id="assistant">
 
-<div class="grid">
+<h2>Deployment intelligence</h2>
 
-<section>
-    <h2>Portfolio policy</h2>
+<p class="muted">Read-only assistant connected to deployment evidence.</p>
 
-    <label>Portfolio</label>
-    <select id="portfolio">
-        <option>alpha</option>
-        <option>beta</option>
-    </select>
+<div class="row">
+<button data-q="Summarize all seven layers">Architecture</button>
+<button data-q="Why were orders vetoed?">QA & risk</button>
+<button data-q="Show portfolio balances">Portfolios</button>
+<button data-q="Show Kubernetes deployment health">Operations</button>
+<button data-q="Show research references">Research</button>
+</div>
 
-    <label>Mode</label>
-    <select id="mode">
-        <option>observation</option>
-        <option>approval</option>
-        <option>autonomous</option>
-    </select>
+<div id="chatlog"></div>
+<p id="context" class="muted"></p>
 
-    <label>Maximum units per instrument</label>
-    <input id="cap" type="number" min="1" max="100" value="10">
+<button id="clear">Clear trace context</button>
 
-    <label>
-        <input id="paused" type="checkbox">
-        Pause new orders
-    </label>
+<label>
+<input type="checkbox" id="llm">
+Local LLM commentary
+</label>
 
-    <button id="save">Save policy</button>
-</section>
+<textarea id="question" rows="4"
+placeholder="Ask about portfolios, agents, QA or infrastructure..."></textarea>
 
-<section>
-    <h2>Run fixture</h2>
+<button class="primary" id="send">Ask intelligence</button>
 
-    <label>Instrument</label>
-    <select id="symbol">
-        <option>DEMO:EQ</option>
-        <option>DEMO:FX</option>
-    </select>
+<p class="muted">Model commentary is separate from verified evidence.</p>
 
-    <label>Units</label>
-    <input id="qty" type="number" value="1" min="1">
-
-    <label>Scenario</label>
-    <select id="scenario">
-        <option>normal</option>
-        <option>stale</option>
-    </select>
-
-    <label>Model</label>
-    <select id="model">
-        <option>trend-v1</option>
-        <option>challenger-v1</option>
-    </select>
-
-    <button id="run">Generate paper proposal</button>
-
-    <small>
-        EQ bullish fixture; FX bearish fixture.
-        No actual market prices.
-    </small>
-</section>
+</aside>
 
 </div>
 
-<section>
-    <h2>Paper portfolio state</h2>
-
-    <div class="scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th>Portfolio</th>
-                    <th>Virtual cash USD</th>
-                    <th>Mode</th>
-                    <th>Cap</th>
-                </tr>
-            </thead>
-            <tbody id="rows"></tbody>
-        </table>
-    </div>
-
-    <pre id="positions"></pre>
-</section>
-
-<section>
-    <h2>Proposals & approvals</h2>
-    <div id="intents"></div>
-</section>
-
-<section>
-    <h2>Decision trace & audit</h2>
-
-    <button class="secondary" id="refresh">
-        Refresh evidence
-    </button>
-
-    <pre id="audit"></pre>
-</section>
-
-</main>
-
 <script>
-const $ = id => document.getElementById(id);
+const $=id=>document.getElementById(id);
 
-let state = null;
-let token = "";
+let token="",s=null,ops=null,tab=0,traceId="",traceData=null;
 
-function msg(x) {
-    $("message").textContent = x;
+const pages=[
+"Overview",
+"L1 · Controls",
+"L2 · Data",
+"L3 · Market",
+"L4 · Agents & research",
+"L5 · Portfolio & risk",
+"L6 · Execution",
+"L7 · Audit & operations"
+];
+
+const esc=v=>String(v??"—").replace(
+/[&<>"']/g,
+c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])
+);
+
+const money=v=>Number(v).toLocaleString(
+"en-US",{style:"currency",currency:"USD"}
+);
+
+const panel=(t,b)=>`
+<section class="panel">
+<h2>${esc(t)}</h2>${b}
+</section>`;
+
+const badge=(t,w=false)=>`
+<span class="badge ${w?"warn":""}">${esc(t)}</span>`;
+
+const metric=(t,v,n)=>panel(
+t,`<div class="metric">${esc(v)}</div><small>${esc(n)}</small>`
+);
+
+function table(heads,rows){
+return `<div class="scroll"><table>
+<thead><tr>${heads.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead>
+<tbody>${rows.map(r=>`
+<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>
+`).join("")}</tbody></table></div>`;
 }
 
-async function api(path, method = "GET", body) {
-
-    const response = await fetch(path, {
-        method,
-        headers: {
-            "Authorization": "Bearer " + token,
-            "Content-Type": "application/json"
-        },
-        ...(body ? {body: JSON.stringify(body)} : {})
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw Error(JSON.stringify(data.detail || data));
-    }
-
-    return data;
+function bar(label,n,max){
+let width=Math.max(0,Math.min(100,max?Number(n)/max*100:0));
+return `<div class="row">${esc(label)} <b>${esc(n)}</b></div>
+<div class="bar"><i style="width:${width}%"></i></div>`;
 }
 
-function policy() {
+function spark(values){
+let a=values.map(Number);
+let lo=Math.min(...a),hi=Math.max(...a);
+let pts=a.map((v,i)=>
+(10+i*280/(a.length-1))+","+(100-(v-lo)*85/(hi-lo||1))
+).join(" ");
 
-    const p = state?.portfolios.find(
-        p => p.id === $("portfolio").value
-    );
-
-    if (p) {
-        $("mode").value = p.mode;
-        $("cap").value = p.cap;
-        $("paused").checked = !!p.paused;
-    }
+return `<svg class="chart" viewBox="0 0 300 115">
+<path d="M10 100H290 M10 60H290 M10 20H290"
+stroke="#304258" fill="none"/>
+<polyline points="${pts}" stroke="#37d6ae"
+stroke-width="3" fill="none"/>
+</svg>
+<small>${esc(values[0])} → ${esc(values.at(-1))} · fixture series</small>`;
 }
 
-async function refresh() {
-
-    state = await api("/api/state");
-
-    $("rows").replaceChildren();
-
-    for (const p of state.portfolios) {
-
-        const row = document.createElement("tr");
-
-        for (const value of [p.id, p.cash, p.mode, p.cap]) {
-
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            row.appendChild(cell);
-        }
-
-        $("rows").appendChild(row);
-    }
-
-    $("positions").textContent =
-        JSON.stringify(state.positions, null, 2);
-
-    $("intents").replaceChildren();
-
-    for (const i of state.intents) {
-
-        const div = document.createElement("div");
-        div.style.padding = "8px 0";
-
-        const text = document.createElement("span");
-
-        text.textContent =
-            i.portfolio + " | " +
-            i.symbol + " | " +
-            i.qty + " | " +
-            i.status + " ";
-
-        div.appendChild(text);
-
-        if (i.status === "pending") {
-
-            for (const allow of [true, false]) {
-
-                const b = document.createElement("button");
-
-                b.textContent = allow
-                    ? "Approve paper order"
-                    : "Reject";
-
-                b.onclick = () => action(async () => {
-
-                    const r = await api(
-                        "/api/decide/" + encodeURIComponent(i.id),
-                        "POST",
-                        {allow}
-                    );
-
-                    msg(JSON.stringify(r));
-                    await refresh();
-                });
-
-                div.appendChild(b);
-            }
-        }
-
-        $("intents").appendChild(div);
-    }
-
-    $("audit").textContent = state.audit.map(
-        a => a.at + " | " +
-            a.stage + " | " +
-            a.trace + "\n" +
-            JSON.stringify(a.body)
-    ).join("\n\n");
-
-    policy();
+async function api(path,method="GET",body){
+let r=await fetch(path,{
+method,
+headers:{
+Authorization:"Bearer "+token,
+"Content-Type":"application/json"
+},
+...(body?{body:JSON.stringify(body)}:{})
+});
+let data=await r.json();
+if(!r.ok)throw Error(JSON.stringify(data.detail||data));
+return data;
 }
 
-async function action(fn) {
-
-    try {
-        await fn();
-    } catch (e) {
-        msg(e.message);
-    }
+async function action(fn){
+try{await fn()}
+catch(e){$("status").textContent=e.message}
 }
 
-$("connect").onclick = () => action(async () => {
+async function update(){
+s=await api("/api/observatory");
+$("asof").textContent=s.as_of.substring(0,19)+" UTC";
+render();
+api("/api/ops").then(o=>{
+ops=o;
+if(tab===7)render();
+}).catch(()=>{ops=null});
+}
 
-    token = $("token").value;
+function navigation(){
+$("nav").replaceChildren();
+pages.forEach((name,n)=>{
+let b=document.createElement("button");
+b.textContent=name;
+b.className=n===tab?"active":"";
+b.onclick=()=>{tab=n;render()};
+$("nav").append(b);
+});
+let b=document.createElement("button");
+b.textContent="Intelligence chat";
+b.onclick=()=>{
+$("assistant").scrollIntoView({behavior:"smooth"});
+$("question").focus();
+};
+$("nav").append(b);
+}
 
-    await refresh();
+function fixtures(){
+return `<div class="grid">${
+Object.entries(s.fixtures).map(([k,f])=>panel(
+k+" · "+f.asset,
+spark(f.prices)+"<p>"+badge("REPLAY ONLY",true)+"</p>"
+)).join("")
+}</div>`;
+}
 
-    $("token").value = "";
+function portfolios(){
+return `<div class="grid">${
+s.portfolios.map(p=>panel(
+p.id+" · "+p.mode,
+`<div class="metric">${money(p.nav)}</div>
+<small>Fixture-marked NAV</small>
+<p>Cash ${money(p.cash)}</p>
+<p>Exposure ${money(p.exposure)}</p>
+${bar("Exposure USD",p.exposure,Number(p.nav))}
+${badge(p.paused?"PAUSED":"ENABLED",!!p.paused)}
+Policy r${esc(p.revision)}`
+)).join("")
+}</div>`;
+}
 
-    msg("Connected to paper lab");
+function outcomes(){
+let names=["filled","pending","vetoed","rejected"];
+let max=Math.max(1,...names.map(k=>s.counts[k]||0));
+return names.map(k=>bar(k,s.counts[k]||0,max)).join("");
+}
+
+function policyForm(){
+return `<div class="formgrid">
+<label>Account
+<select id="pf">
+${s.portfolios.map(p=>`<option>${esc(p.id)}</option>`).join("")}
+</select></label>
+<label>Mode
+<select id="mode">
+<option>observation</option>
+<option>approval</option>
+<option>autonomous</option>
+</select></label>
+<label>Maximum units
+<input id="cap" type="number" min="1" max="100">
+</label>
+<label><input id="pause" type="checkbox"> Pause new orders</label>
+</div>
+<button id="save" class="primary">Apply versioned policy</button>`;
+}
+
+function experiment(){
+return `<div class="formgrid">
+<label>Portfolio
+<select id="account">
+${s.portfolios.map(p=>`<option>${esc(p.id)}</option>`).join("")}
+</select></label>
+<label>Instrument
+<select id="symbol">
+${Object.keys(s.fixtures).map(k=>`<option>${esc(k)}</option>`).join("")}
+</select></label>
+<label>Quantity
+<input id="qty" value="1" type="number" min="1">
+</label>
+<label>Scenario
+<select id="scenario"><option>normal</option><option>stale</option></select>
+</label>
+<label>Model
+<select id="model">
+${Object.keys(s.models).map(k=>`<option>${esc(k)}</option>`).join("")}
+</select></label>
+</div>
+<button id="propose" class="primary">Run paper proposal</button>`;
+}
+
+function ledger(){
+return `<div class="scroll">
+<table>
+<thead><tr>
+<th>Portfolio</th><th>Instrument</th>
+<th>Units</th><th>Status</th><th>Action</th>
+</tr></thead>
+<tbody>
+${s.intents.map((i,n)=>`
+<tr>
+<td>${esc(i.portfolio)}</td>
+<td>${esc(i.symbol)}</td>
+<td>${esc(i.qty)}</td>
+<td>${badge(i.status,i.status!=="filled")}</td>
+<td>
+<button data-trace="${n}">Trace</button>
+${i.status==="pending"?`
+<button data-approve="${n}">Approve</button>
+<button class="danger" data-reject="${n}">Reject</button>
+`:""}
+</td>
+</tr>`).join("")}
+</tbody></table></div>`;
+}
+
+function render(){
+
+if(!s)return;
+
+navigation();
+
+let html=`<h1>${esc(pages[tab])}</h1>`;
+
+if(tab===0){
+
+html+=`<div class="grid">
+${metric("Virtual NAV",money(s.portfolios.reduce(
+(a,p)=>a+Number(p.nav),0)),"Fixture marks")}
+${metric("Filled orders",s.counts.filled||0,"Internal simulator")}
+${metric("Pending approvals",s.counts.pending||0,"Operator decisions")}
+${metric("Audit events",s.audit_total,"SQLite ledger")}
+</div>`;
+
+html+=panel("Seven-layer architecture",`
+<div class="flow">
+${s.layers.map((l,n)=>`
+<button class="layer" data-layer="${n+1}">
+<b>${esc(l[0])} · ${esc(l[1])}</b>
+${badge(l[3],l[3]==="Fixture")}
+<small>${esc(l[2])}</small>
+</button>`).join("")}
+</div>`);
+
+html+=`<div class="grid">
+${panel("Order outcomes",outcomes())}
+${panel("Actionable insights",`
+<p>Pending approvals: ${s.counts.pending||0}</p>
+<p>Risk vetoes: ${s.counts.vetoed||0}</p>
+<button data-layer="5">Review risk</button>
+<button data-layer="6">Review orders</button>
+`)}
+</div>`;
+
+html+=portfolios()+fixtures();
+}
+
+if(tab===1){
+html+=panel("Human governance",policyForm());
+html+=panel("Paper experiment",experiment());
+html+=portfolios();
+}
+
+if(tab===2){
+html+=fixtures();
+html+=panel("Data observatory",table(
+["Instrument","Asset","Quality","Live"],
+Object.entries(s.fixtures).map(
+([k,f])=>[k,f.asset,"Fixture","Unavailable"]
+)
+));
+html+=panel("Data coverage",
+"Live feeds, order books and macro vintages remain disconnected.");
+}
+
+if(tab===3){
+html+=fixtures();
+html+=panel("Market regimes",table(
+["Instrument","Regime","Confidence"],
+Object.entries(s.fixtures).map(([k,f])=>[
+k,
+Number(f.prices.at(-1))>Number(f.prices[0])?"Bullish":"Bearish",
+"Uncalibrated"
+])
+));
+html+=panel("Intelligence coverage",
+"Macro calendar, sentiment and cross-asset models are pending.");
+}
+
+if(tab===4){
+html+=panel("Model registry",table(
+["Model","Fixture eligible","Validation"],
+Object.entries(s.models).map(([k,v])=>[
+k,v?"Yes":"No","Fixture only"
+])
+));
+
+html+=panel("Research workbench",`
+${table(["Reference","Source","Note"],
+s.research.map(r=>[r.title,r.url,r.note]))}
+<label>Reference title</label><input id="rtitle">
+<label>Source URL</label><input id="rurl">
+<label>Research note</label>
+<textarea id="rnote" rows="4"></textarea>
+<p><button id="reference" class="primary">Save research</button></p>
+<small>Manual references. Automated RAG ingestion remains pending.</small>
+`);
+
+html+=panel("Model experiment",experiment());
+}
+
+if(tab===5){
+
+html+=portfolios();
+
+html+=panel("Risk veto reasons",
+Object.entries(s.vetoes).map(([k,v])=>
+bar(k,v,Math.max(1,...Object.values(s.vetoes)))
+).join("")||"No recorded vetoes.");
+
+html+=panel("Positions",table(
+["Portfolio","Instrument","Units"],
+s.positions.map(p=>[p.portfolio,p.symbol,p.qty])
+));
+
+html+=panel("Approvals",ledger());
+html+=panel("Guardrails",policyForm());
+}
+
+if(tab===6){
+
+html+=panel("Order distribution",outcomes());
+html+=metric("Execution fees",money(s.fees),"Simulated fees");
+html+=panel("Execution ledger",ledger());
+html+=panel("Paper proposal",experiment());
+html+=panel("Venue adapters","Internal simulator only. External brokers disconnected.");
+}
+
+if(tab===7){
+
+html+=panel("Deployment health",
+ops?table(["Deployment","Ready","Desired"],
+ops.deployments.map(d=>[d.name,d.ready,d.desired]))
+:"Loading Kubernetes evidence...");
+
+html+=panel("Pod status",
+ops?table(["Pod","Phase","Ready","Restarts"],
+ops.pods.map(p=>[p.name,p.phase,p.ready,p.restarts]))
+:"Loading...");
+
+html+=panel("Resource utilization",
+ops?.metrics_available?
+table(["Pod","Container","CPU","Memory"],
+ops.usage.map(m=>[m.pod,m.container,m.cpu,m.memory]))
+:"Metrics API unavailable.");
+
+html+=panel("Services",
+ops?table(["Service","Type","Ports"],
+ops.services.map(x=>[x.name,x.type,x.ports.join(", ")]))
+:"Loading...");
+
+html+=panel("Selected decision trace",
+`<pre>${esc(traceData?
+JSON.stringify(traceData,null,2):
+"Select Trace from the execution ledger.")}</pre>`);
+
+html+=panel("Audit history",table(
+["Sequence","Stage","Trace","UTC"],
+s.audit.map(a=>[a.seq,a.stage,a.trace,a.at])
+));
+}
+
+$("view").innerHTML=html;
+
+document.querySelectorAll("[data-layer]").forEach(b=>{
+b.onclick=()=>{tab=Number(b.dataset.layer);render()};
 });
 
-$("portfolio").onchange = policy;
+if($("pf")){
 
-$("refresh").onclick = () => action(refresh);
+const fill=()=>{
+const p=s.portfolios.find(p=>p.id===$("pf").value);
+$("mode").value=p.mode;
+$("cap").value=p.cap;
+$("pause").checked=!!p.paused;
+};
 
-$("save").onclick = () => action(async () => {
+$("pf").onchange=fill;
+fill();
 
-    await api(
-        "/api/policy/" + $("portfolio").value,
-        "PUT",
-        {
-            mode: $("mode").value,
-            cap: $("cap").value,
-            paused: $("paused").checked
-        }
-    );
+$("save").onclick=()=>action(async()=>{
+await api("/api/policy/"+$("pf").value,"PUT",{
+mode:$("mode").value,
+cap:$("cap").value,
+paused:$("pause").checked
+});
+$("status").textContent="Policy updated";
+await update();
+});
+}
 
-    await refresh();
+if($("reference")){
+$("reference").onclick=()=>action(async()=>{
+await api("/api/research","POST",{
+title:$("rtitle").value,
+url:$("rurl").value,
+note:$("rnote").value
+});
+$("status").textContent="Reference saved";
+await update();
+});
+}
 
-    msg("Policy updated");
+if($("propose")){
+$("propose").onclick=()=>action(async()=>{
+let result=await api("/api/propose","POST",{
+key:crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random(),
+portfolio:$("account").value,
+symbol:$("symbol").value,
+qty:$("qty").value,
+scenario:$("scenario").value,
+model:$("model").value
+});
+$("status").textContent=result.status+" "+(result.reason||"");
+await update();
+});
+}
+
+document.querySelectorAll("[data-trace]").forEach(b=>{
+b.onclick=()=>action(async()=>{
+traceId=s.intents[Number(b.dataset.trace)].id;
+traceData=await api("/api/trace/"+encodeURIComponent(traceId));
+$("context").textContent="Trace "+traceId;
+tab=7;
+render();
+});
 });
 
-$("run").onclick = () => action(async () => {
-
-    const key = crypto.randomUUID
-        ? crypto.randomUUID()
-        : Date.now() + "-" + Math.random();
-
-    const response = await api(
-        "/api/propose",
-        "POST",
-        {
-            key,
-            portfolio: $("portfolio").value,
-            symbol: $("symbol").value,
-            qty: $("qty").value,
-            scenario: $("scenario").value,
-            model: $("model").value
-        }
-    );
-
-    msg(JSON.stringify(response));
-
-    await refresh();
+for(const [kind,allow] of [["approve",true],["reject",false]]){
+document.querySelectorAll("[data-"+kind+"]").forEach(b=>{
+b.onclick=()=>action(async()=>{
+let i=s.intents[Number(b.dataset[kind])];
+let r=await api("/api/decide/"+encodeURIComponent(i.id),
+"POST",{allow});
+$("status").textContent=r.status+" "+(r.reason||"");
+await update();
 });
+});
+}
+}
+
+function message(text,cls,meta=""){
+let e=document.createElement("div");
+e.className="message "+cls;
+e.textContent=text;
+if(meta){
+let small=document.createElement("small");
+small.textContent=meta;
+e.append(small);
+}
+$("chatlog").append(e);
+$("chatlog").scrollTop=$("chatlog").scrollHeight;
+}
+
+async function ask(question){
+
+if(!question.trim()||$("send").disabled)return;
+
+$("send").disabled=true;
+$("send").textContent="Retrieving evidence...";
+
+message(question,"user");
+
+try{
+
+let r=await api("/api/chat","POST",{
+question,
+trace_id:traceId,
+use_llm:$("llm").checked
+});
+
+message(r.answer,"bot",
+r.mode+" | "+r.sources.join(", ")+" | "+r.as_of);
+
+if(r.commentary){
+message(r.commentary,"bot","LLM commentary · unverified interpretation");
+}
+
+let d=document.createElement("details");
+let summary=document.createElement("summary");
+let pre=document.createElement("pre");
+
+summary.textContent="Inspect retrieved evidence";
+pre.textContent=JSON.stringify(r.evidence,null,2);
+
+d.append(summary,pre);
+$("chatlog").append(d);
+
+}catch(e){
+
+message(e.message,"bot");
+
+}finally{
+
+$("send").disabled=false;
+$("send").textContent="Ask intelligence";
+}
+}
+
+$("send").onclick=()=>{
+let q=$("question").value;
+$("question").value="";
+ask(q);
+};
+
+$("question").onkeydown=e=>{
+if(e.key==="Enter"&&!e.shiftKey){
+e.preventDefault();
+$("send").click();
+}
+};
+
+document.querySelectorAll("[data-q]").forEach(b=>{
+b.onclick=()=>ask(b.dataset.q);
+});
+
+$("clear").onclick=()=>{
+traceId="";
+traceData=null;
+$("context").textContent="";
+render();
+};
+
+$("connect").onclick=async()=>{
+
+token=$("token").value.trim();
+
+try{
+
+await update();
+
+$("token").value="";
+$("login").classList.add("hide");
+$("workspace").classList.remove("hide");
+$("logout").classList.remove("hide");
+$("connection").textContent="PAPER · CONNECTED";
+
+message("Connected. Ask about portfolio balances, risk decisions, research or deployment health.","bot");
+
+}catch(e){
+
+token="";
+$("loginerror").textContent=e.message;
+}
+};
+
+$("logout").onclick=()=>location.reload();
+$("refresh").onclick=()=>action(update);
 </script>
-
 </body>
 </html>

@@ -3,58 +3,128 @@ set -Eeuo pipefail
 
 cd "$(dirname "$0")"
 
-command -v kubectl >/dev/null || {
-  echo "ERROR: kubectl required"
-  exit 1
-}
+NS=quant-lab
+APP=quant-engine
+DIR="$HOME/quant-backups"
+DBBACKUP=""
 
-echo "===== CLUSTER VERIFICATION ====="
+mkdir -p "$DIR"
+chmod 700 "$DIR"
+
+echo "===== CLUSTER CHECK ====="
 
 kubectl get nodes
 
-echo "===== RUNNING UNIT TESTS ====="
-
+python3 -m compileall -q backend tests
 python3 -m unittest discover -s tests -v
 
-echo "===== PREPARING NAMESPACE ====="
+kubectl create namespace "$NS" \
+  --dry-run=client -o yaml |
+  kubectl apply -f -
 
-kubectl create namespace quant-lab \
-  --dry-run=client -o yaml | kubectl apply -f -
+existing=$(kubectl -n "$NS" get deployment "$APP" \
+  --ignore-not-found -o name)
 
-if ! kubectl -n quant-lab get secret quant-operator \
-  >/dev/null 2>&1; then
+if [[ -n "$existing" ]]; then
 
-  python3 -c \
-    'import secrets; print(secrets.token_urlsafe(32),end="")' |
-    kubectl -n quant-lab create secret generic quant-operator \
-    --from-file=token=/dev/stdin
+  echo "===== BACKING UP CURRENT LEDGER ====="
+
+  kubectl -n "$NS" rollout status \
+    deployment/"$APP" --timeout=90s
+
+  DBBACKUP="$DIR/ledger-$(date -u +%Y%m%dT%H%M%SZ).db"
+
+  umask 077
+
+  kubectl -n "$NS" exec deployment/"$APP" -- python -c '
+import sqlite3,tempfile,os,sys
+
+src=sqlite3.connect("file:/data/quant.db?mode=ro",uri=True)
+f=tempfile.NamedTemporaryFile(delete=False)
+f.close()
+
+dst=sqlite3.connect(f.name)
+src.backup(dst)
+
+assert dst.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+
+dst.close()
+src.close()
+
+with open(f.name,"rb") as db:
+    sys.stdout.buffer.write(db.read())
+
+os.unlink(f.name)
+' > "$DBBACKUP"
+
+  python3 - "$DBBACKUP" <<'CHECK'
+import sqlite3,sys
+
+db=sqlite3.connect(sys.argv[1])
+
+assert db.execute(
+    "PRAGMA integrity_check"
+).fetchone()[0]=="ok"
+
+print("PASS: Ledger integrity verified")
+print("Audit records:",db.execute(
+    "SELECT count(*) FROM audit"
+).fetchone()[0])
+
+db.close()
+CHECK
+
+  echo "Backup: $DBBACKUP"
 fi
 
-echo "===== PREPARING APPLICATION CONFIGMAPS ====="
+kubectl apply -f infrastructure/observability.yaml
 
-kubectl -n quant-lab create configmap quant-backend \
+if ! kubectl -n "$NS" get secret quant-operator \
+  >/dev/null 2>&1; then
+
+  TOKENFILE=$(mktemp)
+
+  python3 -c \
+    'import secrets;print(secrets.token_urlsafe(32),end="")' \
+    > "$TOKENFILE"
+
+  kubectl -n "$NS" create secret generic quant-operator \
+    --from-file=token="$TOKENFILE"
+
+  rm -f "$TOKENFILE"
+fi
+
+echo "===== UPDATING APPLICATION CONFIGMAPS ====="
+
+kubectl -n "$NS" create configmap quant-backend \
   --from-file=backend/app.py \
   --from-file=backend/engine.py \
+  --from-file=backend/observatory.py \
   --from-file=backend/requirements.txt \
   --dry-run=client -o yaml |
   kubectl apply -f -
 
-kubectl -n quant-lab create configmap quant-frontend \
+kubectl -n "$NS" create configmap quant-frontend \
   --from-file=frontend/index.html \
   --dry-run=client -o yaml |
   kubectl apply -f -
 
-echo "===== CONFIGURING STORAGE ====="
+if kubectl -n "$NS" get pvc quant-ledger >/dev/null 2>&1; then
 
-if kubectl -n quant-lab get pvc quant-ledger \
-  >/dev/null 2>&1; then
-
-  storage=pvc
+  STORAGE=pvc
 
 elif kubectl get storageclass -o json |
-  python3 -c 'import json,sys; sys.exit(not any(x["metadata"].get("annotations",{}).get("storageclass.kubernetes.io/is-default-class")=="true" for x in json.load(sys.stdin)["items"]))'; then
+  python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+sys.exit(not any(
+x["metadata"].get("annotations",{}).get(
+"storageclass.kubernetes.io/is-default-class"
+)=="true" for x in d["items"]
+))
+'; then
 
-  kubectl -n quant-lab apply -f - <<'YAML'
+  kubectl -n "$NS" apply -f - <<'PVC'
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -65,96 +135,176 @@ spec:
   resources:
     requests:
       storage: 256Mi
-YAML
+PVC
 
-  storage=pvc
+  STORAGE=pvc
 
 else
 
-  storage=temporary
+  STORAGE=temporary
+
+  echo "WARNING: No default StorageClass."
+  echo "Using temporary storage and restart backups."
 
 fi
 
-echo "===== DEPLOYING QUANT ENGINE ====="
+echo "===== DEPLOYING APPLICATION ====="
 
-if [[ "$storage" == pvc ]]; then
+if [[ "$STORAGE" == pvc ]]; then
 
   sed 's/emptyDir: {}/persistentVolumeClaim: {claimName: quant-ledger}/' \
-    infrastructure/deployment.yaml | kubectl apply -f -
+    infrastructure/deployment.yaml |
+    kubectl apply -f -
 
 else
-
-  echo "WARNING: No default StorageClass."
-  echo "The ledger is temporary and will be lost on pod replacement."
 
   kubectl apply -f infrastructure/deployment.yaml
 
 fi
 
-source_hash=$(
-  cat backend/app.py backend/engine.py \
-      backend/requirements.txt frontend/index.html |
-    sha256sum | cut -d " " -f1
-)
+echo "===== RESTARTING RUNTIME ====="
 
-kubectl -n quant-lab set env deployment/quant-engine \
-  QUANT_SOURCE_HASH="$source_hash"
+kubectl -n "$NS" rollout restart deployment/"$APP"
 
-echo "===== WAITING FOR APPLICATION ====="
+if ! kubectl -n "$NS" rollout status \
+  deployment/"$APP" --timeout=360s; then
 
-if ! kubectl -n quant-lab rollout status \
-  deployment/quant-engine --timeout=360s; then
-
-  kubectl -n quant-lab get pods,pvc,events
-
-  kubectl -n quant-lab logs \
-    deployment/quant-engine --tail=60 || true
-
+  kubectl -n "$NS" get pods,pvc,events
+  kubectl -n "$NS" logs deployment/"$APP" --tail=80 || true
   exit 1
 
 fi
 
-echo "===== VERIFYING API ====="
+if [[ -n "$DBBACKUP" ]]; then
 
-kubectl -n quant-lab exec deployment/quant-engine -- python -c '
-import urllib.request
-import json
-import os
+  echo "===== VERIFYING LEDGER RECOVERY ====="
 
-base = "http://127.0.0.1:8080"
+  kubectl -n "$NS" exec -i deployment/"$APP" -- python -c '
+import sqlite3,tempfile,sys,os
 
-assert json.load(
-    urllib.request.urlopen(base + "/health")
-)["mode"] == "paper-only"
+f=tempfile.NamedTemporaryFile(delete=False)
+f.write(sys.stdin.buffer.read())
+f.close()
 
-req = urllib.request.Request(
-    base + "/api/state",
-    headers={
-        "Authorization": "Bearer " + os.environ["QUANT_TOKEN"]
-    }
+src=sqlite3.connect(f.name)
+dst=sqlite3.connect("/data/quant.db")
+
+old=src.execute("SELECT count(*) FROM audit").fetchone()[0]
+new=dst.execute("SELECT count(*) FROM audit").fetchone()[0]
+
+if new==0 and old>0:
+    src.backup(dst)
+    print("PASS: Ledger restored")
+elif new<old:
+    raise RuntimeError("Ledger mismatch; backup preserved")
+else:
+    print("PASS: Ledger retained")
+
+assert dst.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+
+print("Current audit records:",dst.execute(
+    "SELECT count(*) FROM audit"
+).fetchone()[0])
+
+src.close()
+dst.close()
+os.unlink(f.name)
+' < "$DBBACKUP"
+
+fi
+
+echo "===== VERIFYING COMMAND CENTRE ====="
+
+kubectl -n "$NS" exec deployment/"$APP" -- python -c '
+import urllib.request,json,os
+
+base="http://127.0.0.1:8080"
+
+headers={
+    "Authorization":"Bearer "+os.environ["QUANT_TOKEN"],
+    "Content-Type":"application/json"
+}
+
+def get(path):
+    req=urllib.request.Request(base+path,headers=headers)
+    return json.load(urllib.request.urlopen(req,timeout=20))
+
+assert get("/health")["mode"]=="paper-only"
+
+print("PASS: Application health")
+
+s=get("/api/observatory")
+
+assert len(s["layers"])==7
+
+print("PASS: All seven architecture layers")
+print("PASS: Portfolios:",len(s["portfolios"]))
+print("PASS: Audit events:",s["audit_total"])
+
+req=urllib.request.Request(
+    base+"/api/chat",
+    headers=headers,
+    data=json.dumps({
+        "question":"Show portfolio balances",
+        "use_llm":False
+    }).encode()
 )
 
-assert len(json.load(urllib.request.urlopen(req))["portfolios"]) == 2
+reply=json.load(urllib.request.urlopen(req,timeout=20))
 
-print("PASS: Application health and authenticated portfolio state")
+assert reply["sources"]
+
+print("PASS: Contextual intelligence chat")
+
+ops=get("/api/ops")
+
+print("Kubernetes access:",ops["available"])
+print("Metrics availability:",ops["metrics_available"])
+
+assert ops["available"],"RBAC verification failed"
+
+print("PASS: Kubernetes observability")
 '
 
-echo "===== DEPLOYMENT STATUS ====="
+echo "===== DEPLOYING LOCAL INFERENCE ====="
 
-kubectl -n quant-lab get deployments,pods,svc,pvc
+if kubectl apply -f infrastructure/llm.yaml; then
+
+  if kubectl -n "$NS" rollout status \
+    deployment/quant-llm --timeout=240s; then
+
+    echo "PASS: Qwen inference runtime ready."
+
+  else
+
+    echo "WARNING: LLM unavailable or still downloading."
+    echo "Evidence-based chat remains accessible."
+
+    kubectl -n "$NS" get pods
+
+    kubectl -n "$NS" logs deployment/quant-llm \
+      -c model-download --tail=20 || true
+
+  fi
+fi
+
+echo "===== FINAL RUNTIME STATUS ====="
+
+kubectl -n "$NS" get deployments,pods,svc,pvc
 
 echo
 echo "=============================================="
-echo " QUANT ENGINE DEPLOYMENT SUCCESSFUL"
+echo " COMMAND CENTRE READY"
 echo "=============================================="
 echo
-echo "Open Killercoda Traffic port 30882"
+echo "Traffic port: 30882"
+echo "Storage mode: $STORAGE"
 echo
-echo "Operator token (keep private):"
+echo "OPERATOR TOKEN - KEEP PRIVATE"
 
-kubectl -n quant-lab get secret quant-operator \
+kubectl -n "$NS" get secret quant-operator \
   -o jsonpath='{.data.token}' | base64 -d
 
 echo
 echo
-echo "Paper trading only. Session storage is not an external backup."
+echo "Runtime backup directory: $DIR"

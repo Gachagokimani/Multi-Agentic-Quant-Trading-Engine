@@ -103,3 +103,7 @@ def propose(p: Proposal):
 @app.post("/api/decide/{key}", dependencies=[Depends(auth)])
 def decide(key: str, p: Decision):
     return safe(engine.decide, key, p.allow)
+
+
+from observatory import register as register_observatory
+register_observatory(app, auth)

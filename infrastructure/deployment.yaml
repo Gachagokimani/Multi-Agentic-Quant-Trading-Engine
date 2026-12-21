@@ -19,7 +19,8 @@ spec:
         app: quant-engine
 
     spec:
-      automountServiceAccountToken: false
+      serviceAccountName: quant-observer
+      automountServiceAccountToken: true
 
       containers:
         - name: app

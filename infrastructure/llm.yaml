@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quant-llm
+  namespace: quant-lab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: quant-llm
+  template:
+    metadata:
+      labels:
+        app: quant-llm
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: model-download
+          image: python:3.12-slim
+          command: ["python","-c"]
+          args:
+            - |
+              import urllib.request,os
+              url="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+              urllib.request.urlretrieve(url,"/models/model.gguf")
+              assert os.path.getsize("/models/model.gguf")>100000000
+              print("Model downloaded")
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: model
+              mountPath: /models
+      containers:
+        - name: llama
+          image: ghcr.io/ggml-org/llama.cpp:server
+          args:
+            - "-m"
+            - "/models/model.gguf"
+            - "-c"
+            - "2048"
+            - "-t"
+            - "2"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8080"
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 200m
+              memory: 768Mi
+            limits:
+              cpu: "1"
+              memory: 1200Mi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+          volumeMounts:
+            - name: model
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: model
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quant-llm
+  namespace: quant-lab
+spec:
+  selector:
+    app: quant-llm
+  ports:
+    - port: 8080
+      targetPort: 8080
